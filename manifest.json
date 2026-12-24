@@ -1,7 +1,7 @@
 {
   "name": "Poker Advisor",
   "short_name": "Poker Advisor",
-  "description": "Free poker adviser (or poker advisor) for home games. Enter your cards and the bets, and get the best move with the odds behind it. Covers 69 kinds of poker.",
+  "description": "Free poker advisor (or poker adviser) for home games. Enter your cards and the bets, and get the best move with the odds behind it. Covers 69 kinds of poker.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
