@@ -1,0 +1,17 @@
+{
+  "name": "Poker Advisor",
+  "short_name": "Poker Advisor",
+  "description": "Free poker helper for home games. Enter your cards and the bets, and get the best move with the odds behind it. Covers 69 kinds of poker.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a4659",
+  "theme_color": "#0a4659",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
