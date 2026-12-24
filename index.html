@@ -557,7 +557,7 @@ const donOut=(T,B)=>{const out=new Set();for(const st of[[0,1,2],[3],[4]]){const
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),R='23456789TJQKA',RO=[12,11,10,9,8,7,6,5,4,3,2,1,0],rn=r=>R[r]==='T'?'10':R[r],SN=['spades','hearts','diamonds','clubs'];
 const cardN=c=>rn(c>>2)+' of '+SN[c&3],face=c=>`<b>${rn(c>>2)}</b><svg class="p" aria-hidden="true"><use href="#s${c&3}"/></svg><svg aria-hidden="true"><use href="#s${c&3}"/></svg>`;
 const C=s=>s.split(' ').map(x=>R.indexOf(x[0])*4+'shdc'.indexOf(x[1])),N5=()=>[null,null,null,null,null];
-const fresh=()=>({v:2,size:5,track:false,tstyle:0,big:false,theme:'ocean',mode:'auto',in:0,over:false,ai:false,eg:true,gid:'nlhe',limit:{},wilds:{},custom:null,mix:null,hero:C('As Js'),boards:[C('Jd 8s 4c').concat([null,null]),N5()],dead:[],left:0,pot:8,toCall:8,stack:176,bb:2,chip:1,sPot:3,sCall:2,pos:2,pend:false,
+const fresh=()=>({v:2,size:5,track:false,tstyle:0,big:false,theme:'ocean',mode:'auto',in:0,over:false,ai:false,eg:true,gid:'nlhe',limit:{},wilds:{},custom:null,mix:null,hero:C('As Js'),boards:[C('Jd 8s 4c').concat([null,null]),N5()],dead:[],left:0,pot:8,toCall:8,stack:200,bb:2,chip:1,sPot:3,sCall:2,pos:2,pend:false,
  opps:['raise','call','fold','fold','fold'].map((act,i)=>({name:'Player '+(i+1),act,style:0,up:[],drew:null,in:0}))});
 let S,hist=[],act=null,rank=null,np=null,res=null,worker,job=0,busy=false,queued=null,timer,tt;
 const mixOf=()=>S.mix&&MIXES.find(m=>m.id===S.mix.id),mixItem=()=>{const m=mixOf();return m&&m.it[S.mix.i]};
@@ -566,7 +566,7 @@ const base=()=>S.gid==='custom'&&S.custom?S.custom:GAMES.find(g=>g.id===S.gid)||
 const dn=()=>S.boards[0].concat(S.boards[1]).filter(c=>c!=null).length,dRound=()=>({0:1,3:2,4:3,5:4,8:5,9:6,10:7})[dn()]||0,cap=()=>S.bb*(dRound()||1);
 const game=()=>{const b=base(),mx=mixItem(),g={...b,limit:mx?S.mix.L&&S.mix.L[S.mix.i]||mx[1]:S.limit[S.gid]||b.limit};if(S.wilds[S.gid])g.wild=S.wilds[S.gid];return g};
 const money=x=>'$'+(Math.round(x*100)/100).toLocaleString('en-US',{minimumFractionDigits:x%1?2:0,maximumFractionDigits:2});
-const save=()=>{try{localStorage.setItem('pokerAdvisor1',JSON.stringify(S))}catch(e){}};
+const save=()=>{S.at=Date.now();try{localStorage.setItem('pokerAdvisor1',JSON.stringify(S))}catch(e){}};
 const push=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
 const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,2600)};
 const heroN=g=>g.fam==='stud'?g.total:g.hole,upN=g=>g.total-g.down-endN(g);
@@ -814,7 +814,9 @@ function start(d){let s=d&&d.S;if(!s)try{s=JSON.parse(localStorage.getItem('poke
   if(S.v<2){S.v=2;S.pend=false;S.in=0;S.track=S.opps.some(o=>o.style!==S.opps[0].style||!/^Player \d+$/.test(o.name));S.size=Math.max(1,Math.min(8,S.opps.length));S.tstyle=S.opps[0]?S.opps[0].style:0;S.opps.forEach(o=>o.in=0);S.pot=Math.max(0,S.pot-adds());if(S.eg)S=fresh()}
   if(S.k!=null){const N=S.size+1,k=S.k%N;if(S.start!=='a'&&game().fam!=='stud')S.pos=k===0?2:k<3?0:k-3<(N-3)/2&&N>4?0:1;delete S.k}
   const src=$('eng').textContent;try{worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));worker.onmessage=e=>onres(e.data);worker.onerror=()=>local(src)}catch(e){local(src)}
-  paint();if(S.gid!=='custom'&&!GAMES.some(g=>g.id===S.gid)){S.gid='nlhe';hist=[];newHand();return}
+  // open to an empty table; only a hand touched in the last 30 minutes is kept, in case the phone reloaded the app mid-hand
+  const gone=S.gid!=='custom'&&!GAMES.some(g=>g.id===S.gid);if(gone)S.gid='nlhe';
+  paint();if(gone||S.eg||S.over||!(d&&d.S)&&!(Date.now()-S.at<18e5)){newHand();act=null;hist=[];draw();return}
   draw();request()}
 function local(src){const an=new Function(src+';return analyze')();worker={postMessage:m=>setTimeout(()=>{let r;try{r=an(m.q)}catch(x){r={error:1}}onres({id:m.id,r})},20)};busy=false;request()}
 start();
