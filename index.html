@@ -821,4 +821,5 @@ function start(d){let s=d&&d.S;if(!s)try{s=JSON.parse(localStorage.getItem('poke
 function local(src){const an=new Function(src+';return analyze')();worker={postMessage:m=>setTimeout(()=>{let r;try{r=an(m.q)}catch(x){r={error:1}}onres({id:m.id,r})},20)};busy=false;request()}
 start();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-}</script></body></html>
+}</script>
+<script data-goatcounter="https://bobthegoat.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
