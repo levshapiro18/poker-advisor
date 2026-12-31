@@ -380,7 +380,7 @@ function pools(g,E,s,live){
       c.push(h)}
     if(!nb)return s.opps.map(((p)=>()=>p)(rankPool(g,E,live,c,s.boards,(heavy?24:36)*RM)));
     const pre=rankPool(g,E,live,c,s.boards.map(()=>[]),(heavy?14:20)*RM),by={};
-    return s.opps.map(o=>{const p0=FL.hist?(o.past||[])[0]||0:0,k=o.style+'_'+p0,f=Math.min(1,PRE[p0][o.style]*(p0>1?wide(s.n):1));return by[k]||(by[k]=rankPool(g,E,live,pre.slice(0,Math.max(40,Math.ceil(N*f))),s.boards,(heavy?20:30)*RM))})}
+    return s.opps.map(o=>{const p0=FL.hist?(o.past||[])[0]||0:0,k=o.style+'_'+p0+'_'+(o.p||1),f=Math.min(1,PRE[p0][o.style]*(p0>1?wide(s.n)*(o.p||1):1));return by[k]||(by[k]=rankPool(g,E,live,pre.slice(0,Math.max(40,Math.ceil(N*f))),s.boards,(heavy?20:30)*RM))})}
   if(g.fam==='stud'){const m=s.hero.length;return s.opps.map(o=>{const up=(o.up||[]).filter(c=>c!=null),c=[],dn=Math.max(0,m-up.length);
       for(let i=0;i<N;i++){tick++;const d=[];for(let k=0;k<dn;k++)d.push(deal(live));const h=d.slice(0,g.down).concat(up,d.slice(g.down));c.push(h)}
       return rankPool(g,E,live,c,null,24*RM,finisher(g,E,live))})}
@@ -459,11 +459,11 @@ const P1={hu:.73,bl:[.41,.54,.67],ot:[.79,.92,.955],pos:[.93,.93,.92],k:.159,lim
 function analyze(q){
   const g=q.g,s=q.s;seed=12345;const E=evaluators(g),{live}=Ctx(g,s),ph=phase(g,s);
   const need=g.fam==='stud'?g.total:g.hole,room=Math.max(1,Math.floor((live.length-(g.don?10-s.boards[0].length:5))/need));let opps=s.opps;if(opps.length>room)opps=opps.slice().sort((a,b)=>ACT[b.act]-ACT[a.act]).slice(0,room);
-  const S={...s,opps},ck=JSON.stringify([g,s.hero,s.boards,s.dead,s.left,[s.n,...opps.map(o=>[o.up,o.drew,o.style,o.past])]]);
+  const S={...s,opps},ck=JSON.stringify([g,s.hero,s.boards,s.dead,s.left,[s.n,...opps.map(o=>[o.up,o.drew,o.style,o.past,o.p])]]);
   let pool;if(cache.k===ck)pool=cache.pool;else{pool=pools(g,E,S,live);cache={k:ck,pool}}
   const stack=s.stack>0?s.stack:1e9;let toCall=s.toCall,pot=s.pot;if(toCall>stack){pot-=toCall-stack;toCall=stack}
-  const cuts=opps.map(o=>Math.min(1,cutFor(o,ph.first)*(ph.first&&ACT[o.act]>=2?wide(s.n):1))*(o.past&&o.past.length?pastF(g,o):g.fam==='stud'&&s.hero.length>=5?.75:1)*(g.keep&&ph.first?.85:1));
-  const bluff=opps.map(o=>ACT[o.act]>=3?[.12,.08,.04][o.style]:0);
+  const cuts=opps.map(o=>Math.min(1,cutFor(o,ph.first)*(ph.first&&ACT[o.act]>=2?wide(s.n):1)*(ACT[o.act]>=2?o.w||1:1))*(o.past&&o.past.length?pastF(g,o):g.fam==='stud'&&s.hero.length>=5?.75:1)*(g.keep&&ph.first?.85:1));
+  const bluff=opps.map(o=>ACT[o.act]>=3?Math.min(.6,[.12,.08,.04][o.style]+(o.b||0)):0);
   const heavy=hv(g)&&!g.keep,T0=g.lines||g.hole>4&&g.fam==='board'&&!g.useTwo?1600:g.split==='badugi'||g.split==='badugi27'?1800:g.don?2200:heavy?3500:g.fam==='draw'?(s.left?4200:9000):cheap(g)?16000:7000,T=Math.max(300,T0*SCALE|0);
   if(g.guts){const gs=newSt(),f=opps.map(o=>[.55,.42,.3][o.style]*Math.max(.55,1-.06*(opps.length-1)));seed=99;
     const r=simulate(g,E,S,live,pool,s.hero,{folds:f.map(x=>1-x),cuts:f,bluff:f.map(()=>.05),adds:f.map(()=>0),pot,cost:0},16000,null,gs),w=1-r.pc+r.pc*r.eq,ev=pot*(2*w-1),i={a:'in',ev,eq:w,amt:0},o={a:'out',ev:0,eq:w,amt:0};
@@ -471,8 +471,8 @@ function analyze(q){
   const faced=toCall>0,limp=ph.first&&faced&&toCall<=s.bb&&!opps.some(o=>ACT[o.act]>=3),yets=opps.map((o,i)=>ACT[o.act]<=1?i:-1).filter(i=>i>=0),nBl=g.fam==='stud'?1:toCall>0&&toCall<s.bb?1:2,
     // the last players to act are the blinds: they already have chips in, so they stay more often
     role=opps.map((o,i)=>{const k=yets.length-1-yets.indexOf(i);return ACT[o.act]>1?0:k===0?2:k<nBl?1:0}),
-    fold1=(o,i,b)=>{if(!ph.first||ACT[o.act]>1||opps.some(z=>ACT[z.act]>=3))return foldP(g,o,ph.first,b);return clamp((role[i]?P1.bl:P1.ot)[o.style]*(yets.length===1?P1.hu:1)*(g.limit==='fl'?.85:1)+(b>2.2?.06:0),0,.95)},
-    callFold=opps.map((o,i)=>!faced||ACT[o.act]>1?0:limp?role[i]===2?0:(role[i]?[.25,.45,.65]:[.6,.82,.9])[o.style]:foldP(g,o,ph.first,toCall/Math.max(1e-9,pot)));
+    fold1=(o,i,b)=>o.f?clamp(fold2(o,i,b)*o.f,0,.95):fold2(o,i,b),fold2=(o,i,b)=>{if(!ph.first||ACT[o.act]>1||opps.some(z=>ACT[z.act]>=3))return foldP(g,o,ph.first,b);return clamp((role[i]?P1.bl:P1.ot)[o.style]*(yets.length===1?P1.hu:1)*(g.limit==='fl'?.85:1)+(b>2.2?.06:0),0,.95)},
+    callFold=opps.map((o,i)=>(o.f?Math.min(1.3,o.f):1)*(!faced||ACT[o.act]>1?0:limp?role[i]===2?0:(role[i]?[.25,.45,.65]:[.6,.82,.9])[o.style]:foldP(g,o,ph.first,toCall/Math.max(1e-9,pot)))).map(x=>clamp(x,0,1));
   const callPlan={folds:callFold,cuts:cuts.map((c,i)=>c*(1-callFold[i])),bluff,adds:opps.map((o,i)=>faced&&ACT[o.act]<=1?toCall:0),pot,cost:toCall};
   // discards
   let hero=s.hero,discard=null,disc=null;
@@ -570,7 +570,9 @@ function used(g,E,h,b,s){if(!E.hi||g.fam!=='board'||b.length<5)return null;const
 // two known hands: how often the first one wins from here, counting every possible card
 function odds(g,hands,board){const E=evaluators(g),{live}=Ctx(g,{hero:board.concat(...hands),boards:[],dead:[],opps:[]}),u=new Set(board.concat(...hands)),L=[],o=[0,0,0,0];for(let c=4*(g.min||0);c<52;c++)if(!u.has(c))L.push(c);let w=0,t=0,n=0;
   const go=b=>{showdown(g,E,hands[0],[b],o);const x=o[0];showdown(g,E,hands[1],[b],o);n++;if(x>o[0])w++;else if(x===o[0])t++};if(board.length>3)for(const c of L)go(board.concat(c));else for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)go(board.concat(L[i],L[j]));return{w,t,n}}
-const handle=d=>d.cmd==='odds'?odds(d.g,d.hands,d.board):d.cmd==='str'?strength(d.g,d.hands,d.board,d.seed):d.cmd==='end'?results(d.g,d.hands,d.board):analyze(d.q);
+// the computer players look at fewer practice deals so they answer quickly
+const quick=(q,x)=>{const k=SCALE;SCALE=x;try{return analyze(q)}finally{SCALE=k}};
+const handle=d=>d.cmd==='bot'?quick(d.q,d.x||.2):d.cmd==='odds'?odds(d.g,d.hands,d.board):d.cmd==='str'?strength(d.g,d.hands,d.board,d.seed):d.cmd==='end'?results(d.g,d.hands,d.board):analyze(d.q);
 
 if(typeof module!=='undefined')module.exports={handle,strength,results,P1,FL,setScale,three,flip,lift,donLive,donBest,maker,bestOf,badugi,describe,analyze,evaluators,simulate,Ctx,comb,policy,showdown,BASE,setSeed:x=>seed=x};
 else if(typeof self!=='undefined'&&typeof window==='undefined')self.onmessage=e=>{let r;try{r=handle(e.data)}catch(x){r={error:String(x&&x.message||x)}}self.postMessage({id:e.data.id,r})};
@@ -700,7 +702,7 @@ const hasBl=()=>S.blinds!==false&&openCall()>0,sbAmt=()=>{const x=S.sPot-S.sCall
 const seatPos=()=>{if(S.seat)S.pos=S.seat==='d'?2:first()?(S.seat==='bb'?2:1):0},closes=()=>S.seat&&first()?S.seat==='bb'||S.seat==='d'&&!hasBl():S.pos===2;
 function sit(k){const was=S.seat,x0=S.post||0,a=agg();if(was){S.in-=x0;S.stack+=x0;if(!a)S.toCall=openCall()}else S.posU=S.pos;S.post=0;S.seat=was===k?null:k;
   if(!S.seat){S.pos=S.posU==null?S.pos:S.posU;return}const x=k==='d'?0:Math.min(k==='bb'?openCall():sbAmt(),S.stack);S.post=x;S.in+=x;S.stack-=x;if(!a)S.toCall=Math.max(0,openCall()-x);seatPos()}
-const H={pmin:['Smallest raise','Standard is the usual poker rule. A raise has to go up by at least as much as the last bet or raise, so with $2 to call, the smallest raise is to $4. Any amount lets you bet or raise by as little as $1.'],pgame:['Game','Pick what you want to practice. The poker game and the quizzes all use this game.'],popp:['Opponents','How many people you play against. Fewer people means you should play more hands.'],pwho:['They play','Loose players stay in with a lot of hands. Tight players wait for good ones. Mixed gives you some of each, so you have to work out who is who.'],seat:["I'm the",'Tap your seat for this hand, or skip it if you have none of these. The dealer acts last. The little blind and big blind already put chips in, so the app takes that off what you owe. Tap it again to undo.'],n:['Players against you','How many other people still have cards. Don\'t count yourself, and don\'t count anyone who folded.'],
+const H={pmin:['Smallest raise','Standard is the usual poker rule. A raise has to go up by at least as much as the last bet or raise, so with $2 to call, the smallest raise is to $4. Any amount lets you bet or raise by as little as $1.'],pgame:['Game','Pick what you want to practice. The poker game and the quizzes all use this game.'],popp:['Opponents','How many people you play against. Fewer people means you should play more hands.'],pwho:['They play','Loose players stay in with a lot of hands. Tight players wait for good ones. Mixed gives you some of each, so you have to work out who is who. They only see their own cards, but they work out the odds and learn how you play. If you bluff or fold a lot, they will notice.'],seat:["I'm the",'Tap your seat for this hand, or skip it if you have none of these. The dealer acts last. The little blind and big blind already put chips in, so the app takes that off what you owe. Tap it again to undo.'],n:['Players against you','How many other people still have cards. Don\'t count yourself, and don\'t count anyone who folded.'],
  agg:['Before you','What happened in this round before it got to you. If someone bet or raised, tap it, then enter how much you have to put in to stay. If you are the big blind, tap Big blind first, because you already paid.'],
  c:['Who already called','How many people have already matched the bet. Don\'t count the person who made it.'],
  pos:['When you act','Whether you go near the start, the middle or the end of this round. Acting last is better, because you see what everyone else does first.'],
@@ -926,9 +928,9 @@ function sets(){const g=game();seg('bgm',[['auto','Match phone'],['light','Light
   const can=g.win==='hi'&&g.split!=='lo8'&&g.split!=='lo'&&!g.rule&&!g.three&&!g.wildHole&&!g.wildCenter;$('wildBox').hidden=!can;$('wild').innerHTML=RO.map(r=>`<button data-w="${r}" aria-pressed="${(g.wild||[]).includes(r)}">${rn(r)}</button>`).join('')}
 
 // ---------- practice: real hands and quizzes, graded by the same engine ----------
-const D0={tour:0,set:{g:'nlhe',n:3,w:'x',m:'s'},pl:{h:0,w:0,up:0,big:0},q8:{},qa:{},bad:[],num:0,sv:null};
+const D0={tour:0,set:{g:'nlhe',n:3,w:'x',m:'s'},pl:{h:0,w:0,up:0,big:0},q8:{},qa:{},bad:[],num:0,sv:null,me:null};
 let prSet=false,D=JSON.parse(JSON.stringify(D0)),prT=0,prGo=null,prAt=0,trI=0,G=null,prV='home',prWake=null,prFast=false,prSure=false;
-try{const x=JSON.parse(localStorage.getItem('pokerAdvisorPractice1')||'{}');D={...D,...x,set:{...D.set,...(x.g?{g:x.g}:{}),...x.set}};['g','h','d','ok','lost','rd','lk','run','top','qz','seen'].forEach(k=>delete D[k]);D.bad=D.bad.filter(b=>b&&b.T)}catch(e){}
+try{const x=JSON.parse(localStorage.getItem('pokerAdvisorPractice1')||'{}');D={...D,...x,set:{...D.set,...(x.g?{g:x.g}:{}),...x.set}};['g','h','d','ok','lost','rd','lk','run','top','qz','seen'].forEach(k=>delete D[k]);D.bad=D.bad.filter(b=>b&&b.T);if(D.me&&!(D.me.n>=0))D.me=null}catch(e){}
 const keep=()=>{try{localStorage.setItem('pokerAdvisorPractice1',JSON.stringify(D))}catch(e){}};
 const PGS=['nlhe','short','royal','greek','lazy','super','plo','plo5','plo6','plos'].map(k=>GAMES.find(g=>g.id===k)).filter(Boolean),pg=k=>({...(PGS.find(g=>g.id===k)||PGS[0])}),deckOf=g=>52-4*(g.min||0),
   maxO=g=>Math.min(g.hole>4||g.id==='lazy'?5:7,Math.floor((deckOf(g)-7)/g.hole)-1);
@@ -959,6 +961,19 @@ function prTable(T){const N=T.n,o=N-1,g=T.g,L=[0,0,0,0,1,1,2,2][o],tp=o-2*L,ids=
 const bdg=(T,i)=>i===T.dl?'<u title="Dealer">D</u>':i===T.sb?'<u class="b">LB</u>':i===T.bb?'<u class="b">BB</u>':'';
 function prDock(t,{ic,c,p,x,a,r}={}){$('prD').innerHTML=`<div class="pdh"><b class="${c||''}">${ic?`<i>${VB[ic]}</i>`:''}${t}</b>${r||''}</div>${p?`<p>${p}</p>`:''}${x||''}${a?`<div class="acts">${a}</div>`:''}`;$('prD').scrollTop=0}
 
+// ---- how the computer players think. Each one sees only its own cards, the table and the betting ----
+const newMe=()=>({n:0,v:0,r:0,o:0,b:0,k:0,f:0,s:0,x:0}),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),avgOf=(got,of,base,w)=>(got+base*w)/(of+w);
+const crowd=n=>n<=2?2.3:n===3?1.75:n===4?1.4:n===5?1.15:n===6?1:.9;
+// what they have noticed about someone: how often they play, raise, bet, fold to a bet, and get caught bluffing
+function botRead(m,n){const w=crowd(n),r=Math.min(.6,.17*w),v=Math.min(.8,.36*w);return{r:cl(avgOf(m.r,m.n,r,9)/r,.45,4.5),v:cl(avgOf(m.v,m.n,v,9)/v,.55,2.2),b:cl(avgOf(m.b,m.o,.36,9)/.36,.5,2.4),f:cl(avgOf(m.f,m.k,.44,9)/.44,.12,1.9),x:cl(avgOf(m.x,m.s,.16,5)-.16,-.1,.5)}}
+// turns what they noticed, and the size of the bet, into a guess about someone's cards
+function botSee(o,m,c){const d=m?botRead(m,c.n):null,big=c.r?cl(1.2-.35*c.size,.45,1.15):cl(Math.sqrt(7/Math.max(4,c.hi)),.3,1.15),hot=o.act==='raise'||o.act==='rr'||o.act==='allin',z={...o};
+  z.w=(hot?big*(d?(c.r?d.b:d.r):1):d?(c.r?Math.sqrt(d.v):d.v):1);z.f=d?d.f:1;z.b=d&&hot?Math.max(0,d.x+(d.b-1)*.1):0;z.p=d?(o.past&&o.past[0]>3?d.r:d.v):1;z.l=d?d.b:1;if(d&&d.b>1.35&&o.past)z.past=o.past.map((x,i)=>i&&x>3?(d.b>1.9?1:2):x);return z}
+// picks a move from the average result of each choice
+function botPick(R,c,rnd){const after=c.pot+c.call,L=[],trap=Math.max(1,c.trap||1);if(c.call)L.push({a:'fold',ev:0,amt:0});for(const o of R.opt){let e=o.ev;const up=o.a==='raise'||o.a==='bet';e+=[.03,0,-.035][c.s]*after*(up?.6:c.call?1:0);if(!up&&c.r&&trap>1.3)e+=Math.max(0,2*R.eq-.9)*.45*after*Math.min(1.4,trap-1)*(c.r<3||!c.call?1:0);L.push({a:up?'raise':o.a,amt:o.amt,ev:e,all:o.allin})}
+  const top=Math.max(...L.map(o=>o.ev));if(!c.call&&c.r&&c.r<3&&R.eq*R.n>1.6&&rnd()<.18)return{a:'check',amt:0};
+  let b=null;for(const o of L){const v=o.ev+(rnd()+rnd()-1)*.055*after;if(o.ev<top-.1*after)continue;if(!b||v>b.v)b={...o,v}}
+  if(b.a==='raise'&&!b.all&&c.r)b.amt=Math.max(1,Math.round((b.amt-c.call)*(.9+rnd()*.22)))+c.call;return b}
 function prBot(s,t,call,pot,r,rz,bb,hi){ // t = share of hands that are better; big bets need better hands
   const x=Math.random();if(!r){const free=call<=0,z=n=>Math.min(1,Math.sqrt(n/Math.max(hi,1)));if(rz>1)return t<.02&&rz<4?'raise':t<[.12,.07,.04][s]*Math.max(.35,z(24))?'call':'fold';if(rz)return t<[.05,.04,.03][s]*Math.max(.5,z(10))?'raise':t<([.42,.22,.11][s]+(bb?.1:0))*z(8)?'call':'fold';return t<[.2,.15,.09][s]?'raise':free?'check':t<[.6,.32,.17][s]?'call':'fold'}
   if(call>0){const b=call/pot;return t<.06&&x<.6&&rz<3?'raise':t<Math.max(.06,[.68,.54,.42][s]-.45*b)?'call':'fold'}return t<.26&&x<.75||x<[.12,.08,.04][s]?'raise':'check'}
@@ -968,22 +983,24 @@ function prSit(g,n,w){const nm=mix(NM.slice()).slice(0,n);return{key:prKey(),g,n
 async function prDeal(G,vis,off,pick){const g=G.g,N=G.n,md=4*(g.min||0),fill=v=>Array(N).fill(v),dl=G.dl,sb=N===2?dl:(dl+1)%N,bb=(sb+1)%N;let deck,h;
   for(let k=0;k<6;k++){deck=mix(Array.from({length:52-md},(_,i)=>i+md));h=Array.from({length:N},(_,i)=>deck.slice(i*g.hole,(i+1)*g.hole));const[q]=await ask({cmd:'str',g,hands:[h[0]],board:[],seed:rI(1e9)});if(off())return;if(vis||q>.4||Math.random()<.35)break}
   h.forEach(x=>x.sort((a,b)=>(b>>2)-(a>>2)));const full=deck.slice(N*g.hole,N*g.hole+5);
-  const T={g,n:N,h,h0:h[0],board:[],r:0,st:G.st.slice(),tot:fill(0),in:fill(0),out:fill(false),say:fill(''),past:h.map(()=>[]),nm:G.nm,s:G.s,dl,sb,bb,hand:vis?G.hand:0,deal:1,turn:-1,made:'',last:''};
+  const T={g,n:N,h,h0:h[0],board:[],r:0,st:G.st.slice(),tot:fill(0),in:fill(0),out:fill(false),say:fill(''),past:h.map(()=>[]),nm:G.nm,s:G.s,dl,sb,bb,hand:vis?G.hand:0,deal:1,turn:-1,made:'',last:'',me:newMe(),bets:[]};
   const show=()=>{if(vis&&!off())plShow(T)},put=(i,x)=>{x=Math.min(x,T.st[i]);T.st[i]-=x;T.in[i]+=x;T.tot[i]+=x},beat=async(p,ms)=>{if(!vis)return;T.turn=p;show();if(p>0)plWait(T,T.nm[p]+' is thinking');await nap(ms)};
   put(sb,1);put(bb,2);T.say[sb]='Put in $1';T.say[bb]='Put in $2';if(vis){T.say[sb]='Little blind $1';T.say[bb]='Big blind $2';show();plWait(T,'Dealing');await nap(650);if(off())return}
   for(let r=0;r<4;r++){T.r=r;T.board=full.slice(0,[0,3,4,5][r]);if(r){T.in.fill(0);T.last='';T.say=T.say.map((x,i)=>T.out[i]?'Folded':T.st[i]?'':'All in');T.fresh=[0,1,4,5][r];T.made='';T.turn=-1;if(vis){show();plWait(T,['','Here comes the flop','Here comes the turn','Here comes the river'][r]);await nap(850);if(off())return}}
-    const acts=fill('yet').map((x,i)=>T.out[i]?'fold':x),code=fill(0);let hi=r?0:2,rz=0,lr=2,i=r?(dl+1)%N:(bb+1)%N,todo=N;const start=i,S1=await ask({cmd:'str',g,hands:h,board:T.board,seed:rI(1e9)});if(off())return;
+    const acts=fill('yet').map((x,i)=>T.out[i]?'fold':x),code=fill(0);let hi=r?0:2,rz=0,lr=2,siz=0,i=r?(dl+1)%N:(bb+1)%N,todo=N;const start=i,S1=await ask({cmd:'str',g,hands:h,board:T.board,seed:rI(1e9)});if(off())return;
     while(todo>0){const live=h.map((_,j)=>j).filter(j=>!T.out[j]);if(live.length<2)break;const p=i;i=(i+1)%N;todo--;if(T.out[p]||!T.st[p])continue;const call=Math.max(0,Math.min(hi-T.in[p],T.st[p])),pot=sum(T.tot);
       if(!call&&live.every(j=>j===p||!T.st[j]))continue;let a,amt=0;
-      if(p){a=prBot(T.s[p],1-S1[p],call,pot,r,rz,p===bb,hi);if(a==='raise'){let to=r?(call?hi*3:Math.round(pot*[.5,.66,.75][rI(3)])):hi*3;to=Math.max(to,hi+lr);if(g.limit==='pl')to=Math.min(to,T.in[p]+call+pot+call);amt=Math.min(Math.round(to)-T.in[p],T.st[p]);if(amt<=call||live.every(j=>j===p||!T.st[j]))a=call?'call':'check'}await beat(p,a==='fold'?420:700);if(off())return}
+      if(p){let bk=null;if(vis){const od=j=>(j-start+N)%N,lv=live.map(od).sort((x,y)=>x-y),k=lv.indexOf(od(p)),c={n:N,r,hi,size:siz,pot,call,s:T.s[p]},os=[];for(let q=1;q<N;q++){const j=(p+q)%N;if(!T.out[j])os.push(botSee({act:!T.st[j]?'allin':acts[j],style:j?T.s[j]:1,up:[],past:T.past[j].slice()},j?null:D.me||newMe(),c))}c.trap=Math.max(1,...os.filter(o=>o.act!=='allin').map(o=>o.l||1));T.turn=p;show();plWait(T,T.nm[p]+' is thinking');
+        const R=await ask({cmd:'bot',x:.3,q:{g,s:{hero:h[p],boards:[T.board],dead:[],left:0,n:N,opps:os,pot,toCall:call,stack:Math.max(call,Math.min(T.st[p],Math.max(...live.filter(j=>j!==p).map(j=>T.st[j]+T.in[j]))-T.in[p])),bb:2,chip:1,pos:k===lv.length-1?2:k?1:0}}});if(off())return;if(!R.error)bk=botPick(R,c,Math.random)}
+        a=bk?bk.a:prBot(T.s[p],1-S1[p],call,pot,r,rz,p===bb,hi);if(a==='raise'){let to=bk?T.in[p]+bk.amt:r?(call?hi*3:Math.round(pot*[.5,.66,.75][rI(3)])):hi*3;to=Math.max(to,hi+lr);if(g.limit==='pl')to=Math.min(to,T.in[p]+call+pot+call);amt=Math.min(Math.round(to)-T.in[p],T.st[p]);if(amt<=call||live.every(j=>j===p||!T.st[j]))a=call?'call':'check'}await beat(p,a==='fold'?420:700);if(off())return}
       else{const ord=j=>(j-start+N)%N,lv=live.map(ord).sort((x,y)=>x-y),k=lv.indexOf(ord(0)),os=[];for(let q=1;q<N;q++)if(!T.out[q])os.push({act:!T.st[q]?'allin':acts[q],style:T.s[q],up:[],past:T.past[q].slice()});
         const eff=Math.max(call,Math.min(T.st[0],Math.max(...live.filter(j=>j).map(j=>T.st[j]+T.in[j]))-T.in[0]));T.turn=0;prFast=false;
         const top=Math.min(T.st[0]+T.in[0],Math.max(...live.filter(j=>j).map(j=>T.st[j]+T.in[j]))),cap=g.limit==='pl'?T.in[0]+call+pot+call:1e9,mx=Math.min(top,cap),mn=Math.min(mx,hi+(D.set.m==='a'?1:lr));
-        const c=await pick(T,{call,pot,r,hi,in0:T.in[0],mine:T.st[0]+T.in[0],min:mn,max:mx,pl:cap<top,can:mx>hi&&T.st[0]>call&&live.some(j=>j&&T.st[j]),q:{g,s:{hero:h[0],boards:[T.board],dead:[],left:0,n:N,opps:os,pot,toCall:call,stack:eff,bb:2,chip:1,pos:k===lv.length-1?2:k?1:0}}});if(!c||off())return;a=c.a==='bet'?'raise':c.a;amt=c.amt}
+        const c=await pick(T,{call,pot,r,hi,in0:T.in[0],mine:T.st[0]+T.in[0],min:mn,max:mx,pl:cap<top,can:mx>hi&&T.st[0]>call&&live.some(j=>j&&T.st[j]),q:{g,s:{hero:h[0],boards:[T.board],dead:[],left:0,n:N,opps:os,pot,toCall:call,stack:eff,bb:2,chip:1,pos:k===lv.length-1?2:k?1:0}}});if(!c||off())return;a=c.a==='bet'?'raise':c.a;amt=c.amt;if(vis){const m=T.me;if(!r){if(a==='call'||a==='raise')m.v=1;if(a==='raise')m.r=1}else if(call){m.k++;if(a==='fold')m.f++}else{m.o++;if(a==='raise')m.b++}if(r&&a==='raise')T.bets.push(1-S1[0])}}
       if(a==='fold'){T.out[p]=true;acts[p]='fold';T.say[p]='Folded';if(!p&&!vis)break}
       else if(a==='check'){acts[p]='check';code[p]=Math.max(code[p],1);T.say[p]='Checked'}
       else if(a==='call'){put(p,call);acts[p]='call';code[p]=Math.max(code[p],!r&&hi>2||rz>1?3:2);T.say[p]=T.st[p]?'Called '+money(call):'All in '+money(T.in[p])}
-      else{put(p,amt);if(T.in[p]>hi){lr=Math.max(lr,T.in[p]-hi);hi=T.in[p];rz++;for(let j=0;j<N;j++)if(j!==p&&!T.out[j]&&T.st[j])acts[j]='yet';acts[p]=rz>1?'rr':'raise';code[p]=rz>1?5:4;todo=N-1;T.say[p]=!T.st[p]?'All in '+money(T.in[p]):r&&rz===1?'Bet '+money(T.in[p]):'Raised '+money(T.in[p]);T.last=p?T.nm[p]+(!T.st[p]?' went all in for ':r&&rz===1?' bet ':' raised to ')+money(T.in[p])+'. ':''}else{acts[p]='call';code[p]=2;T.say[p]='All in '+money(T.in[p])}}
+      else{const was=hi;put(p,amt);if(T.in[p]>hi){siz=(T.in[p]-was)/Math.max(1,pot);lr=Math.max(lr,T.in[p]-hi);hi=T.in[p];rz++;for(let j=0;j<N;j++)if(j!==p&&!T.out[j]&&T.st[j])acts[j]='yet';acts[p]=rz>1?'rr':'raise';code[p]=rz>1?5:4;todo=N-1;T.say[p]=!T.st[p]?'All in '+money(T.in[p]):r&&rz===1?'Bet '+money(T.in[p]):'Raised '+money(T.in[p]);T.last=p?T.nm[p]+(!T.st[p]?' went all in for ':r&&rz===1?' bet ':' raised to ')+money(T.in[p])+'. ':''}else{acts[p]='call';code[p]=2;T.say[p]='All in '+money(T.in[p])}}
       if(vis){T.turn=-1;show();await nap(p?a==='fold'?120:380:250);if(off())return}}
     for(let j=0;j<N;j++)T.past[j].push(code[j]||1);if(T.out[0]&&!vis||T.out.filter(x=>!x).length<2)break}
   T.alone=T.out.filter(x=>!x).length<2;if(!vis||!T.alone)T.board=full;const e=await ask({cmd:'end',g,hands:h,board:full});if(off())return;T.end=true;T.turn=-1;T.res=e;T.won=fill(0);
@@ -1045,7 +1062,7 @@ async function plPlay(){const me=++prT,off=()=>me!==prT||!$('practice').open;prG
   while(!off()){prFast=false;const before={...G,st:G.st.slice()};G.hand++;G.dl=(G.dl+1)%G.n;G.st=G.st.map((x,i)=>i&&x<10?200:x);
     const T=await prDeal(G,true,off,(T,x)=>plTurn(T,x,off));if(off()||!T){if(G&&G.hand===before.hand+1)G=before;return}
     const e=T.res,net=up0(Math.abs(T.won[0]-T.tot[0]))*Math.sign(T.won[0]-T.tot[0]),W=T.won.map((x,j)=>x>0&&!T.out[j]?j:-1).filter(j=>j>=0),mw=Math.max(...W.map(j=>e[j].s)),B=W.filter(j=>e[j].s===mw),nm=B.map(j=>j?T.nm[j]:'you'),L=D.pl;
-    G.st=T.st.map(up0);T.st=G.st;L.h++;if(net>0)L.w++;L.up+=net;L.big=Math.max(L.big,net);D.sv={...G,g:0};keep();if(!T.alone&&B.length===1)T.use=e[B[0]].u;plShow(T);
+    {const m=T.me;m.n=1;if(!T.alone&&!T.out[0])for(const t of T.bets){m.s++;if(t>.5)m.x++}const M=D.me=D.me||newMe();for(const k in m)M[k]+=m[k];if(M.n>120)for(const k in M)M[k]*=.6}G.st=T.st.map(up0);T.st=G.st;L.h++;if(net>0)L.w++;L.up+=net;L.big=Math.max(L.big,net);D.sv={...G,g:0};keep();if(!T.alone&&B.length===1)T.use=e[B[0]].u;plShow(T);
     const had=j=>`${j?T.nm[j]:'You'} had ${hn(e[j].n)}.`,split=B.length>1,ot=B.find(j=>j);
     const ti=T.out[0]?(split?`${nm.join(' and ')} split the pot`:`${T.nm[B[0]]} won ${money(up0(T.won[B[0]]))}`):net>0?`You won ${money(up0(T.won[0]))}`:net<0?`You lost ${money(-net)}`:'You broke even';
     const ah=net>0&&!split?` That's ${money(net)} more than you put in.`:'',tx=T.alone?'Everyone else folded.'+(B[0]?'':ah):T.out[0]?had(B[0]):split&&B.includes(0)?`You tied with ${nm.filter(x=>x!=='you').join(' and ')}. ${had(0)}`:B[0]===0?had(0)+ah:`${had(ot)} ${had(0)}`,broke=G.st[0]<1;
@@ -1096,7 +1113,7 @@ function prInfo(){const g=pg(D.set.g),C=s=>s.split(' ').map(x=>'23456789TJQKA'.i
   const u=(k,t,c)=>`<dt><u class="${c||''}">${k}</u></dt><dd>${t}</dd>`;
   $('piB').innerHTML=`<h3>${g.name}, best hand at the top</h3><ol class="grp bw">${L.filter(Boolean).map(([n,d,c])=>`<li><span><b>${n}</b>${d?`<small>${d}</small>`:''}</span><span class="ms">${C(c).map(mc).join('')}</span></li>`).join('')}</ol><p class="note grp" style="margin:8px 0 0">${g.useTwo?'In this game you must use exactly two of your own cards with three from the table.':g.id==='lazy'?'In this game you can use two of your own cards at most.':'You can use any five cards from your hand and the table.'}</p>
   <h3>Marks at the table</h3><dl class="grp mk2">${u('D','Dealer. They go last after the flop.')}${u('LB','Little blind. They have to put in $1 to start.','b')}${u('BB','Big blind. They have to put in $2 to start.','b')}<dt><i class="gl2"></i></dt><dd>A bright outline means it's their turn, or they won.</dd><dt><i class="fd2"></i></dt><dd>A faded player has folded. A faded card wasn't part of the winning hand.</dd></dl>
-  <h3>How they play</h3><dl class="grp"><dt>Loose</dt><dd>Stays in with lots of hands, even weak ones.</dd><dt>Average</dt><dd>Stays in with decent hands.</dd><dt>Tight</dt><dd>Waits for good cards. Be careful when they bet.</dd></dl>`;$('prInfo').showModal();$('piB').scrollTop=0}
+  <h3>How they play</h3><dl class="grp"><dt>Loose</dt><dd>Stays in with lots of hands, even weak ones.</dd><dt>Average</dt><dd>Stays in with decent hands.</dd><dt>Tight</dt><dd>Waits for good cards. Be careful when they bet.</dd><dt>They learn</dt><dd>In Play poker, they can't see your cards, but they notice how you play. If you bluff a lot, they call you more. If you fold a lot, they bet more.</dd></dl>`;$('prInfo').showModal();$('piB').scrollTop=0}
 
 // ---------- three quick tips for new visitors ----------
 const TR=[['gameBtn','Pick your game',`Tap here to choose from ${GAMES.length} kinds of poker.`],['quick','Say what happened','Tap how many people are against you and whether anyone bet. The pot adds itself up.'],['dock','Get your move','Tap Enter cards to start. The best move shows up here, with the reason why.']];
