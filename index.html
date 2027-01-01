@@ -1077,11 +1077,11 @@ let chB=null;function chipSet(ac){if(chB&&chB.ac===ac)return chB;const R=ac.samp
   return chB={ac,chip:Array.from({length:7},()=>mk(.07,[1480,2370,3540,5150,6900],[.5,.79,.62,.37,.18],[.0075,.0064,.005,.0038,.0028],1.2,.0028)),tap:Array.from({length:3},()=>mk(.12,[165,290,610],[1,.6,.25],[.02,.013,.007],.5,.004))}}
 function sndPlay(k){if(D.snd===0||!acx||acx.state!=='running')return;try{sndMake(acx,k)}catch(e){}}
 function sndMake(ac,k){const t=ac.currentTime+.01,S=chipSet(ac),rn1=(a,b)=>a+Math.random()*(b-a),hit=(set,at,g,rate)=>{const s=ac.createBufferSource(),v=ac.createGain();s.buffer=set[Math.random()*set.length|0];s.playbackRate.value=rate;v.gain.value=g;s.connect(v);v.connect(ac.destination);s.start(at)},
-    chip=(at,g)=>{const r=rn1(.94,1.18);hit(S.chip,at,g,r);if(Math.random()<.75)hit(S.chip,at+rn1(.011,.024),g*rn1(.25,.5),r*rn1(.97,1.07))},
-    pile=(n,at,gap,g)=>{for(let i=0;i<n;i++){chip(at,g*rn1(.6,1));at+=gap*rn1(.55,1.5)}},
+    chip=(at,g)=>{const r=rn1(.94,1.18);hit(S.chip,at,g,r);if(Math.random()<.75)hit(S.chip,at+rn1(.02,.036),g*rn1(.25,.5),r*rn1(.97,1.07))},
+    pile=(n,at,gap,g)=>{for(let i=0;i<n;i++){chip(at,g*rn1(.6,1));at+=gap*rn1(.7,1.35)}},
     brush=(at,len,f,g)=>{const n=ac.sampleRate*len|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=ac.createBufferSource(),q=ac.createBiquadFilter(),v=ac.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;q.Q.value=.8;v.gain.setValueAtTime(g,at);v.gain.exponentialRampToValueAtTime(.0001,at+len);s.connect(q);q.connect(v);v.connect(ac.destination);s.start(at)};
   if(k==='card')brush(t,.07,2800,.085);else if(k==='deal')for(let i=0;i<4;i++)brush(t+i*.085,.06,2500+i*120,.07);else if(k==='fold')brush(t,.1,1000,.04);
-  else if(k==='chip')pile(4,t,.052,.15);else if(k==='win'){pile(7,t,.036,.12);pile(6,t+.24,.045,.14);pile(4,t+.5,.07,.1)}else if(k==='turn'){hit(S.tap,t,.16,1.12);hit(S.tap,t+.13,.12,1.17)}}
+  else if(k==='chip')pile(4,t,.1,.15);else if(k==='win'){pile(6,t,.085,.12);pile(5,t+.52,.095,.14);pile(3,t+1.02,.13,.1)}else if(k==='turn'){hit(S.tap,t,.16,1.12);hit(S.tap,t+.17,.12,1.17)}}
 // works out what just changed at the table
 function sndTable(T){const s=T.snd||(T.snd={tot:0,out:0}),tot=sum(T.tot),out=T.out.filter(x=>x).length;let k='';if(T.end){if(!s.end){s.end=1;k=T.won&&T.won[0]>0&&!T.out[0]?'win':'chip'}}else if(T.deal)k='deal';else if(T.fresh||T.fr&&T.fr!==s.fr)k='card';else if(tot>s.tot)k='chip';else if(out>s.out&&!T.guts)k='fold';else if(T.turn===0&&!s.me)k='turn';
   s.me=T.turn===0;s.tot=tot;s.out=out;s.fr=T.fr;if(k&&!(T.wait||prFast&&k!=='win'))sndPlay(k)}
